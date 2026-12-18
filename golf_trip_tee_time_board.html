@@ -580,5 +580,76 @@ render = function() {
 render();
 </script>
 
+
+<script>
+const repairButton = document.createElement("button");
+repairButton.textContent = "Restore original player assignments";
+repairButton.className = "ghost";
+repairButton.style.margin = "12px";
+
+document.querySelector("#organizerSection")
+  .appendChild(repairButton);
+
+repairButton.onclick = async function() {
+  if (!state.admin || !state.ready) return;
+
+  if (!confirm("Restore all original player assignments?")) return;
+
+  repairButton.disabled = true;
+
+  try {
+    await state.db.runTransaction(async tx => {
+      const refs = tripSchedule.map((_, i) =>
+        state.db.collection("tees").doc("hilton2026_" + i)
+      );
+
+      const docs = await Promise.all(
+        refs.map(ref => tx.get(ref))
+      );
+
+      if (docs.some(doc => !doc.exists)) {
+        throw new Error("A tee time is missing. Repair stopped.");
+      }
+
+      tripSchedule.forEach((group, i) => {
+        const names = group[4];
+
+        tx.update(refs[i], {
+          filled: 0,
+          importedPlayers: names.map(name => ({
+            name,
+            uid: "imported_" + name,
+            handicap: name === "Santi A." ? -0.2 : null
+          }))
+        });
+      });
+    });
+
+    alert("Original player assignments restored!");
+  } catch(error) {
+    alert(error.message);
+  } finally {
+    repairButton.disabled = false;
+  }
+};
+
+const renderBeforeRepair = render;
+
+render = function() {
+  renderBeforeRepair();
+
+  repairButton.hidden = !state.admin;
+
+  const profile = state.players.get(state.uid);
+  document.querySelector("#existingPlayer").disabled =
+    Boolean(profile);
+
+  document.querySelector("#name").readOnly =
+    Boolean(profile);
+};
+
+render();
+</script>
+
 </body>
 </html>
