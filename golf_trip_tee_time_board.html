@@ -481,5 +481,61 @@ async function() {
 
 render();
 </script>
+
+<script>
+const renderBeforeNotes = render;
+
+render = function() {
+  renderBeforeNotes();
+
+  if (!state.admin) return;
+
+  let list = sortedTees();
+
+  if (state.onlyOpen) {
+    list = list.filter(t =>
+      playersFor(t.id).length < (t.capacity || 4)
+    );
+  }
+
+  const cards = document.querySelectorAll("#tees .card");
+
+  cards.forEach((card, i) => {
+    const tee = list[i];
+    if (!tee) return;
+
+    const button = document.createElement("button");
+
+    button.className = "ghost small";
+    button.textContent = tee.note
+      ? "Edit note"
+      : "+ Add note";
+
+    button.onclick = async function() {
+      const note = prompt(
+        "Enter a note for this tee time:",
+        tee.note || ""
+      );
+
+      if (note === null) return;
+
+      try {
+        await state.db.collection("tees")
+          .doc(tee.id)
+          .update({note: note.trim()});
+
+        toast("Note updated!");
+      } catch (error) {
+        alert("Could not save note: " + error.message);
+      }
+    };
+
+    card.querySelector(".teeActions")
+      .appendChild(button);
+  });
+};
+
+render();
+</script>
 </body>
 </html>
