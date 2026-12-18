@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Golf Trip Tee Time Board</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f6e6c4;--surface:#fffaf0;--ink:#23384a;--muted:#5a6e79;--line:#e6d6b3;--green:#23606b;--soft:#dcebe6;--gold:#c0501f;--danger:#b3402f}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);font:15px/1.45 Inter,system-ui,sans-serif;background:linear-gradient(180deg,#fbd58a 0%,#fdebc6 38%,#a5cfc2 75%,#5f9fa0 100%);min-height:100vh}
+.wrap{max-width:780px;margin:24px auto;padding:24px 18px 42px;background:rgba(255,248,232,.94);border:1px solid var(--line);border-radius:24px;box-shadow:0 10px 40px #14202b26}
+h1,h2,h3,.time,.day{font-family:Fraunces,Georgia,serif;margin:0}h1{font-size:30px}h2{font-size:21px}h3{font-size:17px}.kicker{font-size:11px;letter-spacing:.3em;text-transform:uppercase;color:var(--gold);font-weight:700}.hero{display:flex;gap:12px;align-items:center;margin-bottom:18px}.flag{font-size:34px}.sub,.hint,.course{color:var(--muted)}.sub{margin:4px 0 0}
+section{margin-top:26px}.head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-bottom:10px}
+label{display:block;font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;margin-bottom:4px}input,select{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;min-height:40px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.grid4{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:10px}
+button{font:inherit;font-weight:700;cursor:pointer;border-radius:10px;min-height:40px;padding:8px 14px;border:1px solid var(--green);background:var(--green);color:white}button.ghost{background:transparent;color:var(--green)}button.danger{background:transparent;color:var(--danger);border-color:var(--danger)}button.small{min-height:32px;padding:4px 10px;font-size:13px}button:disabled{opacity:.45;cursor:not-allowed}
+.actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}.hint{font-size:12.5px;margin:6px 0 0}.banner{padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:var(--surface);margin:10px 0}.banner.warn{background:#fbe3c4;border-color:var(--gold)}.banner.err{background:#f8e1dc;border-color:var(--danger)}
+.day{font-size:15px;color:var(--muted);margin:18px 0 8px;text-transform:uppercase;letter-spacing:.06em}.teeTop{display:flex;justify-content:space-between;gap:10px}.time{font-size:24px;font-weight:800}.badge{font-size:12px;font-weight:700;padding:3px 9px;border-radius:99px;white-space:nowrap;background:var(--soft);color:var(--green);height:max-content}.badge.full{background:#f8e1dc;color:var(--danger)}
+.dots{display:flex;gap:6px;margin:10px 0 6px}.dot{width:14px;height:14px;border-radius:50%;border:2px solid var(--green)}.dot.on{background:var(--green)}
+.players{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px}.players li{display:flex;gap:8px;padding:7px 10px;border-radius:10px;background:var(--bg)}.players .nm{flex:1}.players .hc{font-weight:700;color:var(--green)}
+.teeActions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center}.teeActions select{width:auto;flex:1;min-width:150px}.empty{text-align:center;color:var(--muted);padding:22px;border:1px dashed var(--line);border-radius:16px}
+table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}th{font-size:12px;color:var(--muted);text-transform:uppercase}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:white;padding:10px 16px;border-radius:99px;opacity:0;transition:.2s;pointer-events:none}#toast.show{opacity:1}
+footer{text-align:center;color:var(--muted);font-size:12px;margin:14px}
+@media(max-width:560px){.wrap{margin:8px;padding:18px 12px 30px}.grid4{grid-template-columns:1fr 1fr}.grid4>:first-child{grid-column:1/-1}h1{font-size:25px}}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header class="hero"><div class="flag">⛳</div><div><div class="kicker">Golf Trip</div><h1 id="tripTitle">Golf Trip Tee Times</h1><p class="sub">Set up your player card, then grab a spot. Changes update for everyone.</p></div></header>
+  <div id="banner" class="banner">Connecting to the shared board…</div>
+
+  <section>
+    <div class="head"><h2>Your player card</h2></div>
+    <div class="card">
+      <div class="grid">
+        <div><label for="name">Name</label><input id="name" maxlength="40" placeholder="Your name"></div>
+        <div><label for="hcp">Handicap index</label><input id="hcp" inputmode="decimal" placeholder="e.g. 14.2 or +2.1"></div>
+      </div>
+      <div class="actions"><button id="saveProfile" disabled>Save player card</button><span id="profileStatus" class="hint"></span></div>
+      <p class="hint">Your name and handicap are visible to everyone with the link.</p>
+    </div>
+  </section>
+
+  <section>
+    <div class="head"><h2>Tee times</h2><div class="actions" style="margin:0"><label style="display:flex;align-items:center;gap:7px;text-transform:none;color:var(--ink);font-size:14px;margin:0"><input type="checkbox" id="onlyOpen" style="width:18px;min-height:0"> Open spots only</label><button class="ghost small" id="copySummary">Copy for group chat</button></div></div>
+    <div id="tees"><div class="empty">Loading tee times…</div></div>
+  </section>
+
+  <section id="organizerSection" hidden>
+    <div class="head"><h2>Organizer tools</h2><span class="badge">Organizer mode</span></div>
+    <div class="card">
+      <h3>Add a tee time</h3>
+      <div class="grid4" style="margin-top:10px">
+        <div><label for="course">Course</label><input id="course" placeholder="e.g. Harbour Town" maxlength="60"></div>
+        <div><label for="date">Date</label><input id="date" type="date"></div>
+        <div><label for="time">Time</label><input id="time" type="time"></div>
+        <div><label for="capacity">Spots</label><input id="capacity" type="number" min="1" max="8" value="4"></div>
+      </div>
+      <div style="margin-top:10px"><label for="note">Note (optional)</label><input id="note" maxlength="120" placeholder="Cost, carts, meet-up spot…"></div>
+      <div class="actions"><button id="addTee">Add tee time</button><button class="ghost" id="exitAdmin">Exit organizer mode</button></div>
+    </div>
+  </section>
+  <section>
+    <div class="head"><h2>The field</h2></div>
+    <div class="card"><div style="overflow-x:auto"><table><thead><tr><th>Player</th><th>Index</th><th>Rounds</th></tr></thead><tbody id="roster"></tbody></table></div><div id="rosterEmpty" class="hint">No players yet.</div></div>
+  </section>
+  <footer id="status">Live shared board</footer>
+</main>
+<div id="toast"></div>
+<!-- Firebase's free Spark plan is used for anonymous sign-in and real-time Firestore. -->
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script>
+/*
+ SETUP:
+ 1) Create a Firebase project at https://console.firebase.google.com/ (no-cost Spark plan).
+ 2) Add a Web app and paste its firebaseConfig below.
+ 3) Enable Authentication > Sign-in method > Anonymous.
+ 4) Create Firestore Database in production mode.
+ 5) Publish the Firestore rules included in README-SETUP.txt.
+ 6) Change ORGANIZER_PIN below before sharing.
+*/
+const firebaseConfig = {
+  apiKey: "AIzaSyAD1TQnBmZBdsevOuqZTmPViqlMN9Od9r0",
+  authDomain: "hilton-head-2026.firebaseapp.com",
+  projectId: "hilton-head-2026",
+  storageBucket: "hilton-head-2026.firebasestorage.app",
+  messagingSenderId: "641178134630",
+  appId: "1:641178134630:web:eaf2ebf4b94338312965a7",
+  measurementId: "G-E4F7M02BGD"
+};
+const ORGANIZER_PIN = "CHANGE-ME-1234"; // Change this before publishing.
+const $ = s => document.querySelector(s);
+const state = {uid:null,db:null,players:new Map(),tees:new Map(),signups:new Map(),ready:false,admin:false,onlyOpen:false};
+function toast(s){const t=$("#toast");t.textContent=s;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),2600)}
+function parseHcp(s){s=String(s||"").trim().replace(",",".");if(!s)return null;const plus=s[0]==="+";const n=Number(plus?s.slice(1):s);if(!Number.isFinite(n)||n<0||n>54)return null;return Math.round((plus?-n:n)*10)/10}
+function fmtHcp(n){if(typeof n!=="number")return "–";return n<0?"+"+(-n).toFixed(1):n.toFixed(1)}
+function fmtDate(d){if(!d)return "";const [y,m,day]=d.split("-").map(Number);return new Date(y,m-1,day).toLocaleDateString(undefined,{weekday:"long",month:"short",day:"numeric"})}
+function fmtTime(t){if(!t)return "Time TBD";let [h,m]=t.split(":").map(Number);return `${h%12||12}:${String(m).padStart(2,"0")} ${h>=12?"PM":"AM"}`}
+function sortedTees(){return [...state.tees.values()].sort((a,b)=>(a.date+" "+(a.time||"99:99")).localeCompare(b.date+" "+(b.time||"99:99")))}
+function playersFor(teeId){return [...state.signups.values()].filter(s=>s.teeId===teeId).map(s=>state.players.get(s.uid)).filter(Boolean).sort((a,b)=>a.name.localeCompare(b.name))}
+function rounds(uid){return [...state.signups.values()].filter(s=>s.uid===uid).length}
+function render(){
+ const profile=state.players.get(state.uid);if(profile){$("#name").value=profile.name;$("#hcp").value=fmtHcp(profile.handicap);$("#profileStatus").textContent="Saved: "+profile.name+" · "+fmtHcp(profile.handicap);$("#saveProfile").textContent="Update player card"}else{$("#profileStatus").textContent="Not set up yet"}
+ $("#saveProfile").disabled=!state.ready;
+ const tees=$("#tees");tees.innerHTML="";let list=sortedTees();if(state.onlyOpen)list=list.filter(t=>playersFor(t.id).length<(t.capacity||4));
+ if(!list.length){tees.innerHTML='<div class="empty">No tee times posted yet. The organizer can add them below.</div>'}
+ let lastDay="";
+ list.forEach(t=>{
+  if(t.date!==lastDay){const d=document.createElement("div");d.className="day";d.textContent=fmtDate(t.date);tees.append(d);lastDay=t.date}
+  const people=playersFor(t.id),cap=t.capacity||4,open=cap-people.length;
+  const card=document.createElement("div");card.className="card";
+  const top=document.createElement("div");top.className="teeTop";
+  const left=document.createElement("div");left.innerHTML=`<div class="time">${fmtTime(t.time)}</div><div class="course"></div>`;left.querySelector(".course").textContent=t.course||"Course TBD";
+  const badge=document.createElement("span");badge.className="badge"+(open<=0?" full":"");badge.textContent=open<=0?"Full":`${open} ${open===1?"spot":"spots"} open`;top.append(left,badge);card.append(top);
+  if(t.note){const n=document.createElement("div");n.className="hint";n.textContent=t.note;card.append(n)}
+  const dots=document.createElement("div");dots.className="dots";for(let i=0;i<cap;i++){const dot=document.createElement("span");dot.className="dot"+(i<people.length?" on":"");dots.append(dot)}card.append(dots);
+  const ul=document.createElement("ul");ul.className="players";if(!people.length){const li=document.createElement("li");li.textContent="Nobody yet. Be the first.";ul.append(li)}
+  people.forEach(p=>{const li=document.createElement("li");const nm=document.createElement("span");nm.className="nm";nm.textContent=p.name+(p.uid===state.uid?" (you)":"");const hc=document.createElement("span");hc.className="hc";hc.textContent=fmtHcp(p.handicap);li.append(nm,hc);ul.append(li)});card.append(ul);
+  const actions=document.createElement("div");actions.className="teeActions";const mine=people.some(p=>p.uid===state.uid);
+  if(mine){const b=document.createElement("button");b.className="ghost";b.textContent="Leave this time";b.onclick=()=>leave(t.id);actions.append(b)}
+  else if(open>0){const b=document.createElement("button");b.textContent="Join this time";b.disabled=!state.players.has(state.uid);b.onclick=()=>join(t.id);actions.append(b)}
+  if(state.admin){const del=document.createElement("button");del.className="danger small";del.textContent="Delete";del.onclick=()=>deleteTee(t.id);actions.append(del)}
+  card.append(actions);tees.append(card);
+ });
+ const roster=$("#roster");roster.innerHTML="";const people=[...state.players.values()].sort((a,b)=>a.name.localeCompare(b.name));$("#rosterEmpty").hidden=people.length>0;
+ people.forEach(p=>{const tr=document.createElement("tr");[p.name,fmtHcp(p.handicap),rounds(p.uid)].forEach(v=>{const td=document.createElement("td");td.textContent=v;tr.append(td)});roster.append(tr)});
+ $("#organizerSection").hidden=!state.admin;
+ $("#status").textContent=state.ready?`Live board · ${state.tees.size} tee times · ${state.players.size} players`:"Connecting…";
+}
+async function saveProfile(){const name=$("#name").value.trim(),handicap=parseHcp($("#hcp").value);if(!name)return toast("Enter your name.");if(handicap===null)return toast("Enter a handicap from 0 to 54, or plus handicap like +2.1.");try{await state.db.collection("players").doc(state.uid).set({uid:state.uid,name,handicap,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});toast("Player card saved.")}catch(e){toast("Could not save. Check your Firebase setup and rules.")}}
+async function join(teeId){if(!state.players.has(state.uid))return toast("Save your player card first.");const teeRef=state.db.collection("tees").doc(teeId),signupRef=state.db.collection("signups").doc(teeId+"_"+state.uid);try{await state.db.runTransaction(async tx=>{const [t,s]=await Promise.all([tx.get(teeRef),tx.get(signupRef)]);if(!t.exists)throw Error("missing");if(s.exists)return;const data=t.data(),filled=data.filled||0;if(filled>=(data.capacity||4))throw Error("full");tx.set(signupRef,{teeId,uid:state.uid,createdAt:firebase.firestore.FieldValue.serverTimestamp()});tx.update(teeRef,{filled:filled+1})});toast("You're in. See you on the tee.")}catch(e){toast(e.message==="full"?"That group just filled up.":"Could not join. Try again.")}}
+async function leave(teeId){const teeRef=state.db.collection("tees").doc(teeId),signupRef=state.db.collection("signups").doc(teeId+"_"+state.uid);try{await state.db.runTransaction(async tx=>{const [t,s]=await Promise.all([tx.get(teeRef),tx.get(signupRef)]);if(!s.exists)return;if(t.exists)tx.update(teeRef,{filled:Math.max(0,(t.data().filled||0)-1)});tx.delete(signupRef)});toast("Spot released.")}catch(e){toast("Could not leave this time.")}}
+async function addTee(){const course=$("#course").value.trim(),date=$("#date").value,time=$("#time").value,capacity=Math.max(1,Math.min(8,Number($("#capacity").value)||4)),note=$("#note").value.trim();if(!course||!date)return toast("Enter a course and date.");try{await state.db.collection("tees").add({course,date,time,capacity,filled:0,note,createdAt:firebase.firestore.FieldValue.serverTimestamp()});$("#course").value="";$("#time").value="";$("#note").value="";toast("Tee time added.")}catch(e){toast("Could not add tee time.")}}
+async function deleteTee(id){if(!confirm("Delete this tee time and its signups?"))return;try{const batch=state.db.batch();const qs=await state.db.collection("signups").where("teeId","==",id).get();qs.forEach(d=>batch.delete(d.ref));batch.delete(state.db.collection("tees").doc(id));await batch.commit();toast("Tee time deleted.")}catch(e){toast("Could not delete tee time.")}}
+function summary(){let out=["⛳ "+$("#tripTitle").textContent];let day="";sortedTees().forEach(t=>{if(day!==t.date){day=t.date;out.push("",fmtDate(day).toUpperCase())}const p=playersFor(t.id),open=(t.capacity||4)-p.length;out.push(`${fmtTime(t.time)} · ${t.course} · ${open>0?open+" open":"FULL"} (${p.length}/${t.capacity||4})`);p.forEach(x=>out.push("  • "+x.name+" ("+fmtHcp(x.handicap)+")"))});return out.join("\n")}
+function start(){if(!firebaseConfig.apiKey||firebaseConfig.apiKey.startsWith("PASTE_")){$("#banner").className="banner warn";$("#banner").textContent="Setup required: add your Firebase web app settings to this file, then publish it. See README-SETUP.txt.";return}
+ try{firebase.initializeApp(firebaseConfig);state.db=firebase.firestore();firebase.auth().signInAnonymously().then(cred=>{state.uid=cred.user.uid;state.ready=true;$("#banner").textContent="Connected. Create your player card to join a group.";render();state.db.collection("players").onSnapshot(s=>{state.players.clear();s.forEach(d=>state.players.set(d.id,{...d.data(),uid:d.id}));render()});state.db.collection("tees").onSnapshot(s=>{state.tees.clear();s.forEach(d=>state.tees.set(d.id,{...d.data(),id:d.id}));render()});state.db.collection("signups").onSnapshot(s=>{state.signups.clear();s.forEach(d=>state.signups.set(d.id,d.data()));render()})}).catch(e=>{$("#banner").className="banner err";$("#banner").textContent="Could not sign in. Enable Anonymous sign-in in Firebase Authentication."})}catch(e){$("#banner").className="banner err";$("#banner").textContent="Firebase configuration error. Check the setup guide."}
+}
+$("#saveProfile").onclick=saveProfile;$("#addTee").onclick=addTee;$("#onlyOpen").onchange=e=>{state.onlyOpen=e.target.checked;render()};$("#copySummary").onclick=async()=>{try{await navigator.clipboard.writeText(summary());toast("Schedule copied for your group chat.")}catch(e){prompt("Copy this schedule:",summary())}};
+$("#exitAdmin").onclick=()=>{state.admin=false;render()};
+document.addEventListener("keydown",e=>{if(e.altKey&&e.shiftKey&&e.key.toLowerCase()==="o"){const pin=prompt("Organizer PIN");if(pin===ORGANIZER_PIN){state.admin=true;render();toast("Organizer mode enabled.")}else if(pin!==null)toast("Incorrect PIN")}});
+start();
+</script>
+</body>
+</html>
