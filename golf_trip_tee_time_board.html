@@ -537,5 +537,48 @@ render = function() {
 
 render();
 </script>
+
+<script>
+const renderBeforeSharing = render;
+
+render = function() {
+  const isOrganizer = state.admin;
+
+  try {
+    state.admin = true;
+    renderBeforeSharing();
+  } finally {
+    state.admin = isOrganizer;
+  }
+
+  document.querySelector("#organizerSection").hidden = false;
+
+  document.querySelector(
+    "#organizerSection h2"
+  ).textContent = "Add a tee time";
+
+  document.querySelector(
+    "#organizerSection .badge"
+  ).textContent = "Shared editing";
+
+  document.querySelector("#exitAdmin").hidden =
+    !isOrganizer;
+
+  if (!isOrganizer) {
+    document.querySelectorAll("#tees button.danger")
+      .forEach(button => button.remove());
+
+    importButton.hidden = true;
+  } else {
+    importButton.hidden = false;
+  }
+
+  document.querySelector("#addTee").disabled =
+    !state.ready;
+};
+
+render();
+</script>
+
 </body>
 </html>
