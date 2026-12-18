@@ -144,5 +144,143 @@ $("#exitAdmin").onclick=()=>{state.admin=false;render()};
 document.addEventListener("keydown",e=>{if(e.altKey&&e.shiftKey&&e.key.toLowerCase()==="o"){const pin=prompt("Organizer PIN");if(pin===ORGANIZER_PIN){state.admin=true;render();toast("Organizer mode enabled.")}else if(pin!==null)toast("Incorrect PIN")}});
 start();
 </script>
+
+<script>
+const tripSchedule = [
+  ["2026-12-28","09:09","Atlantic Dunes",4,
+    ["Rodrigo Alvarez","Sergio A.","Sergio A. Jr."]],
+  ["2026-12-28","","Course TBD",4,
+    ["Ciro S.","Mario S.","Nico D.","Rodrigo Prado"]],
+  ["2026-12-29","09:09","Heron Point",4,
+    ["Javi H.","Raúl H.","Santi A."]],
+  ["2026-12-29","09:10","Robert Jones, Palmetto Dunes",4,
+    ["Ciro S.","JC Jr.","Rodrigo Alvarez","Rodrigo Prado"]],
+  ["2026-12-29","09:19","Robert Jones, Palmetto Dunes",4,
+    ["Mario S.","Nico D.","Sergio A.","Sergio A. Jr."]],
+  ["2026-12-30","09:00","Atlantic Dunes",4,
+    ["Javi H.","Mauricio I.","Miso I.","Raúl H."]],
+  ["2026-12-30","09:09","Atlantic Dunes",4,
+    ["Ciro S.","Mario S.","Nico D.","Rodrigo Prado"]],
+  ["2026-12-30","09:27","Atlantic Dunes",2,
+    ["Santi A."]],
+  ["2026-12-31","10:21","Harbour Town",4,
+    ["Javi H.","Raúl H.","Sergio A.","Sergio A. Jr."]],
+  ["2026-12-31","10:30","Harbour Town",4,
+    ["Ciro S.","Mario S.","Rodrigo Alvarez","Willy P."]],
+  ["2026-12-31","10:57","Harbour Town",4,
+    ["Nico D.","Santi A."]]
+];
+
+const originalPlayersFor = playersFor;
+
+playersFor = function(teeId) {
+  const tee = state.tees.get(teeId);
+  return [
+    ...(tee?.importedPlayers || []),
+    ...originalPlayersFor(teeId)
+  ];
+};
+
+const importButton = document.createElement("button");
+importButton.textContent = "Import Hilton Head Schedule";
+importButton.style.margin = "12px 0";
+
+document.querySelector("#organizerSection")
+  .appendChild(importButton);
+
+importButton.onclick = async function() {
+  if (!state.ready || !state.admin) return;
+
+  if (!confirm("Import all 11 Hilton Head tee times?")) return;
+
+  importButton.disabled = true;
+
+  try {
+    await state.db.runTransaction(async tx => {
+      const refs = tripSchedule.map((_, i) =>
+        state.db.collection("tees").doc("hilton2026_" + i)
+      );
+
+      const existing = await Promise.all(
+        refs.map(ref => tx.get(ref))
+      );
+
+      if (existing.some(doc => doc.exists)) {
+        throw new Error("Schedule already imported.");
+      }
+
+      tripSchedule.forEach((group, i) => {
+        const [date,time,course,capacity,names] = group;
+
+        tx.set(refs[i], {
+          date,
+          time,
+          course,
+          capacity,
+          filled: 0,
+          note: "",
+          importedPlayers: names.map(name => ({
+            name,
+            uid: "imported_" + name,
+            handicap: name === "Santi A." ? -0.2 : null
+          }))
+        });
+      });
+    });
+
+    toast("All 11 tee times imported!");
+  } catch (error) {
+    alert(error.message);
+  } finally {
+    importButton.disabled = false;
+  }
+};
+
+const originalJoin = join;
+
+join = async function(teeId) {
+  const tee = state.tees.get(teeId);
+  if (!tee?.importedPlayers) return originalJoin(teeId);
+  if (!state.players.has(state.uid)) {
+    return toast("Save your player card first.");
+  }
+
+  const teeRef = state.db.collection("tees").doc(teeId);
+  const signupRef = state.db.collection("signups")
+    .doc(teeId + "_" + state.uid);
+
+  try {
+    await state.db.runTransaction(async tx => {
+      const [t,s] = await Promise.all([
+        tx.get(teeRef),tx.get(signupRef)
+      ]);
+      if (!t.exists) throw new Error("Missing tee time");
+      if (s.exists) return;
+
+      const data = t.data();
+      const filled = data.filled || 0;
+      const reserved = (data.importedPlayers || []).length;
+
+      if (filled + reserved >= data.capacity) {
+        throw new Error("This group is full.");
+      }
+
+      tx.set(signupRef,{
+        teeId,
+        uid:state.uid,
+        createdAt:firebase.firestore.FieldValue.serverTimestamp()
+      });
+      tx.update(teeRef,{filled:filled+1});
+    });
+
+    toast("You're in!");
+  } catch(error) {
+    toast(error.message);
+  }
+};
+
+document.querySelector("#tripTitle").textContent =
+  "Hilton Head 2026 Tee Times";
+</script>
 </body>
 </html>
