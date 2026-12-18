@@ -651,5 +651,167 @@ render = function() {
 render();
 </script>
 
+
+<script>
+const renderBeforeEditing = render;
+
+render = function() {
+  renderBeforeEditing();
+
+  let list = sortedTees();
+
+  if (state.onlyOpen) {
+    list = list.filter(t =>
+      playersFor(t.id).length < (t.capacity || 4)
+    );
+  }
+
+  document.querySelectorAll("#tees .card")
+    .forEach((card, i) => {
+      const tee = list[i];
+      if (!tee) return;
+
+      const button = document.createElement("button");
+      button.className = "ghost small";
+      button.textContent = "Edit tee time";
+
+      button.onclick = () => openTeeEditor(tee.id);
+
+      card.querySelector(".teeActions")
+        .appendChild(button);
+    });
+};
+
+function openTeeEditor(id) {
+  const tee = state.tees.get(id);
+  if (!tee || !state.ready) return;
+
+  const dialog = document.createElement("dialog");
+
+  dialog.style.cssText =
+    "width:90%;max-width:480px;border:1px solid #e6d6b3;" +
+    "border-radius:18px;padding:24px;background:#fffaf0;" +
+    "color:#23384a;";
+
+  dialog.innerHTML = `
+    <h2>Edit tee time</h2>
+
+    <div style="margin-top:16px">
+      <label>Golf course</label>
+      <input id="editCourse" maxlength="60">
+    </div>
+
+    <div class="grid" style="margin-top:12px">
+      <div>
+        <label>Date</label>
+        <input id="editDate" type="date">
+      </div>
+      <div>
+        <label>Time</label>
+        <input id="editTime" type="time">
+      </div>
+    </div>
+
+    <div style="margin-top:12px">
+      <label>Total player spots</label>
+      <input id="editCapacity"
+        type="number" min="1" max="8" step="1">
+    </div>
+
+    <div style="margin-top:12px">
+      <label>Notes</label>
+      <textarea id="editNote" rows="4"
+        style="width:100%;padding:10px;
+        border-radius:10px;border:1px solid #e6d6b3;
+        background:#f6e6c4;font:inherit"></textarea>
+    </div>
+
+    <div class="actions">
+      <button id="saveTeeEdit">Save changes</button>
+      <button id="cancelTeeEdit"
+        class="ghost">Cancel</button>
+    </div>
+  `;
+
+  document.body.appendChild(dialog);
+
+  const field = id => dialog.querySelector("#" + id);
+
+  field("editCourse").value = tee.course || "";
+  field("editDate").value = tee.date || "";
+  field("editTime").value = tee.time || "";
+  field("editCapacity").value = tee.capacity || 4;
+  field("editNote").value = tee.note || "";
+
+  dialog.addEventListener("close", () => dialog.remove());
+
+  field("cancelTeeEdit").onclick = () => dialog.close();
+
+  field("saveTeeEdit").onclick = async function() {
+    const course = field("editCourse").value.trim();
+    const date = field("editDate").value;
+    const time = field("editTime").value;
+    const capacity = Number(field("editCapacity").value);
+    const note = field("editNote").value.trim();
+
+    if (!course || !date) {
+      return alert("Enter a course and date.");
+    }
+
+    if (!Number.isInteger(capacity) ||
+        capacity < 1 || capacity > 8) {
+      return alert("Enter between 1 and 8 spots.");
+    }
+
+    this.disabled = true;
+
+    try {
+      const ref = state.db.collection("tees").doc(id);
+
+      await state.db.runTransaction(async tx => {
+        const doc = await tx.get(ref);
+
+        if (!doc.exists) {
+          throw new Error("Tee time no longer exists.");
+        }
+
+        const data = doc.data();
+
+        const booked =
+          (data.filled || 0) +
+          (data.importedPlayers || []).length;
+
+        if (capacity < booked) {
+          throw new Error(
+            "There are already " + booked +
+            " players booked. Remove players first."
+          );
+        }
+
+        tx.update(ref, {
+          course,
+          date,
+          time,
+          capacity,
+          note
+        });
+      });
+
+      dialog.close();
+      toast("Tee time updated!");
+
+    } catch (error) {
+      alert(error.message);
+    } finally {
+      this.disabled = false;
+    }
+  };
+
+  dialog.showModal();
+}
+
+render();
+</script>
+
 </body>
 </html>
