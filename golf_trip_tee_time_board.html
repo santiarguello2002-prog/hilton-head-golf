@@ -282,5 +282,204 @@ join = async function(teeId) {
 document.querySelector("#tripTitle").textContent =
   "Hilton Head 2026 Tee Times";
 </script>
+
+<script>
+const cardGrid = document.querySelector("#name").closest(".grid");
+const picker = document.createElement("div");
+
+picker.style.marginBottom = "14px";
+picker.innerHTML = `
+  <label for="existingPlayer">Already on the sheet? Pick your name</label>
+  <select id="existingPlayer">
+    <option value="">I'm not on the list yet</option>
+  </select>
+  <p class="hint">
+    Saving your card will link you to your existing
+    tee times, so you don't show up twice.
+  </p>
+`;
+
+cardGrid.before(picker);
+
+function importedRoster() {
+  const people = new Map();
+
+  for (const tee of state.tees.values()) {
+    for (const p of tee.importedPlayers || []) {
+      people.set(p.uid, p);
+    }
+  }
+
+  return people;
+}
+
+function completeRoster() {
+  return [
+    ...importedRoster().values(),
+    ...state.players.values()
+  ].sort((a,b) => a.name.localeCompare(b.name));
+}
+
+const previousRender = render;
+
+render = function() {
+  previousRender();
+
+  const dropdown = document.querySelector("#existingPlayer");
+  const selected = dropdown.value;
+
+  dropdown.replaceChildren(
+    new Option("I'm not on the list yet", "")
+  );
+
+  const imported = [...importedRoster().values()]
+    .sort((a,b) => a.name.localeCompare(b.name));
+
+  imported.forEach(p => {
+    dropdown.add(new Option(p.name, p.uid));
+  });
+
+  dropdown.value = selected;
+
+  const people = completeRoster();
+  const roster = document.querySelector("#roster");
+
+  roster.replaceChildren();
+
+  people.forEach(p => {
+    const booked = [...state.tees.values()]
+      .filter(t => playersFor(t.id)
+        .some(x => x.uid === p.uid)).length;
+
+    const tr = document.createElement("tr");
+
+    [p.name, fmtHcp(p.handicap), booked]
+      .forEach(value => {
+        const td = document.createElement("td");
+        td.textContent = value;
+        tr.appendChild(td);
+      });
+
+    roster.appendChild(tr);
+  });
+
+  document.querySelector("#rosterEmpty").hidden =
+    people.length > 0;
+
+  if (state.ready) {
+    document.querySelector("#status").textContent =
+      `Live board · ${state.tees.size} tee times · ${people.length} players`;
+  }
+};
+
+document.querySelector("#existingPlayer").onchange =
+function() {
+  const p = importedRoster().get(this.value);
+
+  if (p) {
+    document.querySelector("#name").value = p.name;
+    document.querySelector("#hcp").value =
+      typeof p.handicap === "number"
+        ? fmtHcp(p.handicap) : "";
+  }
+};
+
+const previousSaveProfile = saveProfile;
+
+document.querySelector("#saveProfile").onclick =
+async function() {
+  const selected =
+    document.querySelector("#existingPlayer").value;
+
+  if (!selected) return previousSaveProfile();
+
+  const name =
+    document.querySelector("#name").value.trim();
+
+  const handicap =
+    parseHcp(document.querySelector("#hcp").value);
+
+  if (!name || handicap === null || handicap < -10) {
+    return toast("Enter your name and a valid handicap.");
+  }
+
+  if (!state.ready) return;
+
+  const button = document.querySelector("#saveProfile");
+  button.disabled = true;
+
+  try {
+    const refs = [...state.tees.keys()].map(id => ({
+      tee: state.db.collection("tees").doc(id),
+      signup: state.db.collection("signups")
+        .doc(id + "_" + state.uid)
+    }));
+
+    await state.db.runTransaction(async tx => {
+      const records = await Promise.all(
+        refs.map(async r => ({
+          ...r,
+          teeDoc: await tx.get(r.tee),
+          signupDoc: await tx.get(r.signup)
+        }))
+      );
+
+      const matching = records.filter(r =>
+        r.teeDoc.exists &&
+        (r.teeDoc.data().importedPlayers || [])
+          .some(p => p.uid === selected)
+      );
+
+      if (!matching.length) {
+        throw new Error("This player has already been linked.");
+      }
+
+      tx.set(
+        state.db.collection("players").doc(state.uid),
+        {
+          uid: state.uid,
+          name,
+          handicap,
+          updatedAt:
+            firebase.firestore.FieldValue.serverTimestamp()
+        }
+      );
+
+      matching.forEach(r => {
+        const data = r.teeDoc.data();
+
+        const remaining =
+          (data.importedPlayers || [])
+            .filter(p => p.uid !== selected);
+
+        if (!r.signupDoc.exists) {
+          tx.set(r.signup, {
+            teeId: r.tee.id,
+            uid: state.uid,
+            createdAt:
+              firebase.firestore.FieldValue.serverTimestamp()
+          });
+        }
+
+        tx.update(r.tee, {
+          importedPlayers: remaining,
+          filled: (data.filled || 0) +
+            (r.signupDoc.exists ? 0 : 1)
+        });
+      });
+    });
+
+    document.querySelector("#existingPlayer").value = "";
+    toast("Player card linked to your existing tee times!");
+
+  } catch (error) {
+    alert(error.message);
+  } finally {
+    button.disabled = false;
+  }
+};
+
+render();
+</script>
 </body>
 </html>
